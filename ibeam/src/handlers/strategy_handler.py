@@ -157,6 +157,13 @@ class StrategyHandler():
             _LOGGER.exception(f'Error logging in: {e}')
             return False, False, status
 
+        # Wait for Gateway session to be established after successful login
+        from ibeam.src import var
+        post_login_wait = var.POST_LOGIN_WAIT
+        if post_login_wait > 0:
+            _LOGGER.info(f'Waiting {post_login_wait} seconds for Gateway session to be established...')
+            time.sleep(post_login_wait)
+
         return self._post_authentication()
 
     def _reauthenticate(self, status, first_logout=False):

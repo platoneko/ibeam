@@ -163,10 +163,13 @@ class LoginHandler():
             raise AttemptException(cause='shutdown')
 
         # input credentials
+        _LOGGER.debug('Finding username and password input elements')
         user_name_el = find_element(targets['USER_NAME'], driver)
         password_el = find_element(targets['PASSWORD'], driver)
 
+        _LOGGER.debug('Waiting for username input to be clickable')
         wait_and_identify_trigger(is_clickable(targets['USER_NAME']))
+        _LOGGER.debug('Username input is clickable')
 
         if self.use_paper_account:
             _LOGGER.info('Switching to paper mode')
@@ -174,33 +177,57 @@ class LoginHandler():
             live_paper_toggle_el.click()
             time.sleep(3)
 
+        _LOGGER.debug('Clearing input fields')
         user_name_el.clear()
         password_el.clear()
 
+        _LOGGER.debug(f'Entering username: {account[:3]}***')
         user_name_el.send_keys(account)
 
         if key is None:
+            _LOGGER.debug('Entering password')
             password_el.send_keys(password)
         else:
+            _LOGGER.debug('Entering encrypted password')
             password_el.send_keys(Fernet(key).decrypt(password.encode('utf-8')).decode("utf-8"))
 
+        _LOGGER.debug('Pressing TAB key')
         password_el.send_keys(Keys.TAB)
 
         # small buffer to prevent race-condition on client side
+        _LOGGER.debug(f'Waiting {presubmit_buffer} seconds before submitting (presubmit buffer)')
         time.sleep(presubmit_buffer)
 
         _LOGGER.info('Submitting the form')
         submit_form_el = find_element(targets['SUBMIT'], driver)
         submit_form_el.click()
 
-        trigger, target = wait_and_identify_trigger(
-            has_text(targets['SUCCESS']),
-            is_visible(targets['TWO_FA']),
-            is_visible(targets['TWO_FA_SELECT']),
-            is_visible(targets['TWO_FA_NOTIFICATION']),
-            is_visible(targets['ERROR']),
-            is_clickable(targets['IBKEY_PROMO']),
-        )
+        _LOGGER.debug('Waiting for page response after form submission...')
+        _LOGGER.debug(f'Waiting for one of: SUCCESS, TWO_FA, TWO_FA_SELECT, TWO_FA_NOTIFICATION, ERROR, IBKEY_PROMO')
+        _LOGGER.debug(f'Timeout set to: {self.oauth_timeout} seconds')
+        
+        try:
+            trigger, target = wait_and_identify_trigger(
+                has_text(targets['SUCCESS']),
+                is_visible(targets['TWO_FA']),
+                is_visible(targets['TWO_FA_SELECT']),
+                is_visible(targets['TWO_FA_NOTIFICATION']),
+                is_visible(targets['ERROR']),
+                is_clickable(targets['IBKEY_PROMO']),
+            )
+            _LOGGER.debug(f'Page response detected: {target}')
+        except TimeoutException as e:
+            _LOGGER.warning(f'Timeout waiting for page response. Current page URL: {driver.current_url}')
+            _LOGGER.warning(f'Page title: {driver.title}')
+            # 尝试获取页面源码的一部分用于调试
+            try:
+                page_source_snippet = driver.page_source[:500] if driver.page_source else "No page source"
+                _LOGGER.debug(f'Page source snippet: {page_source_snippet}')
+            except:
+                pass
+            # 保存截图用于调试
+            save_screenshot(driver, self.outputs_dir, '__timeout-after-submit')
+            raise
 
         return trigger, target
 
@@ -211,9 +238,14 @@ class LoginHandler():
                            two_fa_select_target: str,
                            ):
         _LOGGER.info(f'Required to select a 2FA method.')
+        _LOGGER.debug(f'TWO_FA_SELECT target: {targets["TWO_FA_SELECT"]}')
+        _LOGGER.debug(f'TWO_FA_SELECT_TARGET value: "{two_fa_select_target}"')
         select_el = find_element(targets['TWO_FA_SELECT'], driver)
+        _LOGGER.debug(f'Found select element: {select_el.get_attribute("outerHTML")[:200]}')
         select = Select(select_el)
+        _LOGGER.debug(f'Available options: {[opt.text for opt in select.options]}')
         select.select_by_visible_text(two_fa_select_target)
+        _LOGGER.info(f'Selected 2FA method: "{two_fa_select_target}"')
 
         trigger, target = wait_and_identify_trigger(
             has_text(targets['SUCCESS']),

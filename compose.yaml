@@ -5,7 +5,10 @@ services:
     env_file:
       - env.list
     ports:
-      - 127.0.0.1:5000:5000
-      - 127.0.0.1:5001:5001
-    network_mode: bridge # Required due to clientportal.gw IP restrictions
+      - 5000:5000
+      - 5001:5001
+    network_mode: bridge # Required due to clientportal.gw IP whitelist
     restart: 'no' # Prevents IBEAM_MAX_FAILED_AUTH from being exceeded
+    volumes:
+      - ./inputs:/srv/inputs  # 挂载 inputs 目录
+      - ./outputs:/srv/outputs  # 挂载 outputs 目录
