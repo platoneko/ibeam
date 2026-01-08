@@ -59,6 +59,9 @@ RESTART_WAIT = int(os.environ.get('IBEAM_RESTART_WAIT', 15))
 REAUTHENTICATE_WAIT = int(os.environ.get('IBEAM_REAUTHENTICATE_WAIT', 15))
 """How many seconds to wait for a reauthentication to complete."""
 
+POST_LOGIN_WAIT = int(os.environ.get('IBEAM_POST_LOGIN_WAIT', 10))
+"""How many seconds to wait after successful login before checking session status."""
+
 HEALTH_SERVER_PORT = int(os.environ.get("IBEAM_HEALTH_SERVER_PORT", 5001))
 """Port to start health server on."""
 
